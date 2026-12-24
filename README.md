@@ -28,3 +28,38 @@ In the desktop app: + next to the prompt box, Plugins, Add marketplace `chanukya
 Tokens for the main session are summed from each API response; a subagent's come from the engine's per-agent
 usage when it reports back. Activity lines are summaries (commands' descriptions, files edited, prompt
 openings), never raw output. Rows are visible to anyone you share the artifact with.
+
+## What it runs, sends and hooks
+
+This plugin is a Claude Code mod (`hooks/register.ts`). It changes and blocks nothing: every hook passes its
+event on unchanged with `next(e)`, and each is wrapped in `.catch` so a failure of the plugin never stops Claude Code.
+
+**Programs it runs** (fixed commands, in the session's folder, at session start and on `/agent-dashboard`):
+- `git remote get-url origin`: to name the project (`owner/repo`) and build its https link.
+- `git rev-parse --abbrev-ref HEAD`: to show the branch.
+
+**What it sends, and where:** only to the user's own **Claude Artifacts** MCP server (the `claude-artifacts`
+connector, with the user's own sign-in), never anywhere else. MCP tools it calls:
+- `create_from_type`: once, on the first `/agent-dashboard`, to create the private dashboard artifact from the
+  Data type; then `db_write` to store its page (`assets/page.json`) and dataset definition.
+- `get_artifact`: to check a link given to `/agent-dashboard connect` and get its short URL.
+- `db_get` and `db_write`: to read a row's version and write rows under `data/cc/agents/` in that artifact,
+  batched every 15 seconds.
+
+A row holds: session or agent id, kind, task description, status, project, repo link, branch, parent id,
+model, token totals, tool-use count, cost estimate, start and end times, and up to 30 activity lines. Activity
+lines are summaries: the first 90 characters of each prompt, a Bash call's description (or its command),
+paths of files edited or written, and names of MCP tools called. No tool output is sent.
+
+**Hooks and what each does with what it sees:**
+- `session.start`: registers `/agent-dashboard`; if a dashboard is set, runs the two git commands and writes the session row.
+- `command.run` (`/agent-dashboard` only): answers its own command: creates or connects the dashboard, or turns it off.
+- `agent.spawn`: after the spawn, writes a row for the new subagent with its parent's id. The spawn is not changed.
+- `agent.report`: after the report, records the status, token totals and cost from `$.agent.list()`. The report is not changed.
+- `turn.step`: after each main-session response, adds its token usage to the session row.
+- `prompt.submit`: after the prompt is submitted, logs its first 90 characters as an activity line.
+- `tool.call`: after each tool call, counts it and logs the one-line summary described above.
+- `session.end`: marks the session done with its totals.
+
+It also uses `$.store` (dashboard slug and URL), `$.clock` (timestamps, the 15 s flush), `$.session`
+(id, folder, usage) and `$.fs` (reads its own `assets/page.json`). It adds no tools or agents.
