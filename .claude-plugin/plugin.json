@@ -1,0 +1,6 @@
+{
+  "name": "agent-dashboard",
+  "version": "0.1.0",
+  "description": "Live Claude artifact dashboard of every Claude Code session and subagent: lineage, project, git link, tokens and a summarized activity shell. /agent-dashboard",
+  "license": "MIT"
+}
