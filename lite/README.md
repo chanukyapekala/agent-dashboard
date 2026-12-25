@@ -7,11 +7,11 @@ reports them, start and end times, and a click-to-open activity log of short sum
 
 ## Use
 
-1. Connect the **Claude Artifacts** connector in `/mcp`.
+1. Connect the **Claude Artifacts** connector in Claude Code.
 2. Run `/agent-dashboard-lite` in a session. Claude finds your `Claude Code agents` dashboard, or asks before
    creating one, tells you what each row holds, and logs that session.
-- `/agent-dashboard-lite connect <claude.ai artifact link>`: use a dashboard you already have.
-- `/agent-dashboard-lite off`: stop logging in this session.
+- Add `connect` and a dashboard link to the command to use a dashboard you already have.
+- Add `off` to the command to stop logging in this session.
 
 ## What it does
 
