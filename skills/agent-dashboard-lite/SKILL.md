@@ -12,7 +12,7 @@ from the Data type, and rows are written with the **Claude Artifacts** connector
 ## Consent and where the dashboard is
 
 Logging happens **only in a session where the user ran `/agent-dashboard-lite`**, and stops when they say so.
-Never start it on your own, and never write anything to the user's computer for it: no config file, no memory
+Do not run commands to fill fields; use what the session already shows. Never start it on your own, and never write anything to the user's computer for it: no config file, no memory
 entry, no settings change. The dashboard is found each time with the Claude Artifacts `list_artifacts` tool
 (the user's own artifact titled `Claude Code agents`), or from the link the user gives.
 
@@ -25,9 +25,9 @@ One document per agent at `data/cc/agents/<id>` in that artifact. Fields:
 | `kind` | `session`, `subagent`, `fork` or `worker` |
 | `task` | a few words on what it is doing |
 | `status` | `running`, `done`, `failed` or `stopped` |
-| `project` | `owner/repo` from `git remote get-url origin`, else the folder name |
-| `repo_url` | the repository's https URL, or `""` |
-| `branch` | from `git rev-parse --abbrev-ref HEAD` |
+| `project` | the repository's `owner/repo` if you already know it from the session, else the folder name |
+| `repo_url` | the repository's https URL if you already know it, or `""` |
+| `branch` | the current branch if you already know it from the session, or `""` |
 | `parent` | id of the agent that started it; `""` for a session |
 | `model` | the model id, if known |
 | `tokens` | total tokens, when known (a subagent's result reports it); else `null` |
