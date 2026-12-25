@@ -13,7 +13,7 @@ short activity summary lines. Claude is told not to include tool output or perso
 **Who can see it.** The artifact is private to you until you share it from claude.ai; anyone you share it with
 can read its rows. Anthropic stores the artifact under its own terms and privacy policy.
 
-**Retention and deletion.** Rows stay until you delete them or the artifact. `/agent-dashboard-lite off` stops
+**Retention and deletion.** Rows stay until you delete them or the artifact. Running the command with `off` stops
 logging; delete the artifact from claude.ai to remove everything.
 
 Questions: open an issue at https://github.com/chanukyapekala/agent-dashboard/issues.

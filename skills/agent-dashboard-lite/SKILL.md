@@ -18,24 +18,22 @@ entry, no settings change. The dashboard is found each time with the Claude Arti
 
 ## Rows
 
-One document per agent at `data/cc/agents/<id>` in that artifact. Fields:
+One document per agent in the `data/cc/agents` collection of that artifact, named by the agent's id. Fields:
 
-| Field | Value |
-|---|---|
-| `kind` | `session`, `subagent`, `fork` or `worker` |
-| `task` | a few words on what it is doing |
-| `status` | `running`, `done`, `failed` or `stopped` |
-| `project` | the repository's `owner/repo` if you already know it from the session, else the folder name |
-| `repo_url` | the repository's https URL if you already know it, or `""` |
-| `branch` | the current branch if you already know it from the session, or `""` |
-| `parent` | id of the agent that started it; `""` for a session |
-| `model` | the model id, if known |
-| `tokens` | total tokens, when known (a subagent's result reports it); else `null` |
-| `tool_uses` | tool calls made, when known |
-| `started`, `ended` | ISO 8601 UTC; `ended` is `""` while running |
-| `activity` | list of `{at, text}`: one short summary line per step, the last 30 |
+- `kind`: `session`, `subagent`, `fork` or `worker`
+- `task`: a few words on what it is doing
+- `status`: `running`, `done`, `failed` or `stopped`
+- `project`: the repository's `owner/repo` if you already know it from the session, else the folder name
+- `repo_url`: the repository's https URL if you already know it, or `""`
+- `branch`: the current branch if you already know it from the session, or `""`
+- `parent`: id of the agent that started it; `""` for a session
+- `model`: the model id, if known
+- `tokens`: total tokens, when known (a subagent's result reports it); else `null`
+- `tool_uses`: tool calls made, when known
+- `started`, `ended`: ISO 8601 UTC; `ended` is `""` while running
+- `activity`: list of `{at, text}`: one short summary line per step, the last 30
 
-Ids: a session is `session-YYYYMMDD-<repo>-<4 random chars>`; an agent is `agent-<its agent id>`.
+Ids: a session's id is `session-`, the date as YYYYMMDD, the repository name and four random characters, joined by hyphens; an agent's id is `agent-` followed by its agent id.
 
 ## When to write
 
