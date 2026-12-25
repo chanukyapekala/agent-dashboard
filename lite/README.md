@@ -1,33 +1,27 @@
-# agent-dashboard-lite
+# Agent Dashboard Lite
 
-An instructions-only version of [agent-dashboard](https://github.com/chanukyapekala/agent-dashboard): a skill and a command tell Claude to log each
-Claude Code session, and every subagent it starts, to a live dashboard in your own Claude account (a Claude artifact).
-Each row has the agent's id, task, status, project with a git link, branch, parent (drawn as a lineage tree),
-model, tokens when known, start and end times, and a click-to-open activity log of short summary lines.
+Keep a live dashboard, in your own Claude account, of what your Claude Code session and its subagents are doing.
+A skill and the `/agent-dashboard-lite` command tell Claude to write one row per session or subagent to a Claude
+artifact: its id, task, status, project, branch, parent (drawn as a lineage tree), model, tokens when a subagent
+reports them, start and end times, and a click-to-open activity log of short summary lines.
 
-## Install
+## Use
 
-```
-/plugin install agent-dashboard-lite --marketplace chanukyapekala/agent-dashboard
-```
-
-Connect the **Claude Artifacts** connector in `/mcp`, then run `/agent-dashboard-lite` to create your dashboard,
-or `/agent-dashboard-lite connect <link>` to use one you have.
-
-## Lite or full
-
-This version contains no code: Claude writes the rows itself by following the skill, so a row appears only when
-Claude follows it, and a main session's own token count is not recorded. The full
-[agent-dashboard](https://github.com/chanukyapekala/agent-dashboard) plugin records everything automatically,
-tokens included, but runs code inside Claude Code and is installed from GitHub.
+1. Connect the **Claude Artifacts** connector in `/mcp`.
+2. Run `/agent-dashboard-lite` in a session. Claude finds your `Claude Code agents` dashboard, or asks before
+   creating one, tells you what each row holds, and logs that session.
+- `/agent-dashboard-lite connect <claude.ai artifact link>`: use a dashboard you already have.
+- `/agent-dashboard-lite off`: stop logging in this session.
 
 ## What it does
 
-Claude calls only the Claude Artifacts connector, with your own sign-in: `create_from_type` and `db_write` once to
-make the dashboard, `get_artifact` or `list_artifacts` to find it, and `db_get` and `db_write` to write rows. It may run
-`git remote get-url origin` and `git rev-parse --abbrev-ref HEAD` to name the project and branch. It writes nothing to your
-computer. Logging runs only in a session where you run `/agent-dashboard-lite`, and stops with `/agent-dashboard-lite off`.
+The plugin contains instructions only: no code, no scripts, nothing installed. Claude acts only in a session
+where you run `/agent-dashboard-lite`, and calls only the Claude Artifacts connector, with your own sign-in:
+`list_artifacts` or `get_artifact` to find the dashboard, `create_from_type` and `db_write` once to create it if
+you agree, and `db_get` and `db_write` to write rows. It writes nothing to your computer and sends nothing
+anywhere else. Rows record summaries only, never tool output; Claude may leave a main session's own token count
+blank, because it cannot read it.
 
 ## Privacy
 
-See the [Privacy policy](https://github.com/chanukyapekala/agent-dashboard/blob/main/PRIVACY.md). The author receives no data; rows go only to your own Claude artifact.
+See [PRIVACY.md](PRIVACY.md). The author receives no data; rows go only to your own Claude artifact.
