@@ -9,5 +9,6 @@
   },
   "homepage": "https://github.com/chanukyapekala/agent-dashboard",
   "repository": "https://github.com/chanukyapekala/agent-dashboard",
-  "icon": "./.claude-plugin/icon.png"
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://github.com/chanukyapekala/agent-dashboard/blob/main/PRIVACY.md"
 }

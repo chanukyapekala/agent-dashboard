@@ -68,3 +68,7 @@ paths of files edited or written, and names of MCP tools called. No tool output 
 
 It also uses `$.store` (dashboard slug and URL), `$.clock` (timestamps, the 15 s flush), `$.session`
 (id, folder, usage) and `$.fs` (reads its own `assets/page.json`). It adds no tools or agents.
+
+## Privacy
+
+See the [Privacy policy](https://github.com/chanukyapekala/agent-dashboard/blob/main/PRIVACY.md). The author receives no data; rows go only to your own Claude artifact.
