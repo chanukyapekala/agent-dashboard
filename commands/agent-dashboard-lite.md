@@ -5,7 +5,7 @@ argument-hint: "[connect <claude.ai artifact link> | off]"
 
 Set up the agents dashboard, following the `agent-dashboard-lite` skill.
 
-Arguments: $ARGUMENTS
+Read what the user typed after the command:
 
 - No arguments: find the user's `Claude Code agents` artifact with `list_artifacts`. If there is one, show its URL
   and turn logging on for this session. If there is none, ask the user before creating one as the skill's

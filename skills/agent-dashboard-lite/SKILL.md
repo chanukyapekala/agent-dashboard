@@ -54,12 +54,17 @@ Dashboard writes are best effort: never let them interrupt the user's task. When
 
 Only when the user runs `/agent-dashboard-lite`, `list_artifacts` finds no dashboard, and the user agrees to create one:
 
-1. `create_from_type` with slug `7dfcf06e-b15d-4b48-aeaf-1d6edfc6d7a0` (the Data type) and title `Claude Code agents`.
-2. One `db_write` with four `set` ops on the new slug:
-   - `dash/meta`: `{"title": "Claude Code agents"}`
-   - `dash/params`: `{"project": ""}`
-   - `datasets/agents`: `{"title": "Agent runs", "description": "One row per Claude Code session, subagent or worker.", "source": {"kind": "store", "path": "data/cc/agents"}}`
-   - `files/index.html`: the JSON object in this skill's `page.json` file (`{"text": "<the page>"}`), unchanged.
-3. Give the user the dashboard URL from the create result. Save it nowhere else.
+1. `create_from_type` with the Data type (`list_types` names it) and the title `Claude Code agents`. Follow the
+   instructions its result returns for building the page.
+2. Make the rows above its one data source: saved rows at `data/cc/agents`, titled `Agent runs`.
+3. Build a page with:
+   - a one-line summary, such as how many agents are running of how many recorded, across how many projects;
+   - four number tiles: running now, agents recorded, tokens recorded, projects;
+   - filters for project and status;
+   - a **Lineage** card: a tree of agents under their `parent`, each line showing status, task, id, project and
+     branch, with a link to `repo_url` when it is an https address. Clicking a line opens a small dark,
+     terminal-style panel under it listing that agent's `activity` lines with their times, newest at the bottom;
+   - an **All agents** table with every field, newest first.
+4. Give the user the dashboard URL from the create result. Save it nowhere else.
 
 The dashboard is private to the user until they share it from claude.ai.
