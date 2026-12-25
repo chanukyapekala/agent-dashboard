@@ -1,6 +1,6 @@
 ---
 name: agent-dashboard-lite
-description: Log this Claude Code session and its subagents to the user's agents dashboard (a Claude artifact), only after the user turns it on in this session with /agent-dashboard-lite. Use when the user runs /agent-dashboard-lite, and afterwards in that session whenever you start or finish an agent or finish a meaningful step.
+description: Log this Claude Code session and its subagents to the user's agents dashboard (a Claude artifact), only after the user asks to turn it on in this session. Use when the user asks to turn on, connect or turn off their agents dashboard, and afterwards in that session whenever you start or finish an agent or finish a meaningful step.
 ---
 
 # Agents dashboard (lite)
@@ -11,7 +11,14 @@ from the Data type, and rows are written with the **Claude Artifacts** connector
 
 ## Consent and where the dashboard is
 
-Logging happens **only in a session where the user ran `/agent-dashboard-lite`**, and stops when they say so.
+Logging happens **only in a session where the user asked to turn it on**, and stops when they say so.
+
+- Turn on: find the user's `Claude Code agents` artifact with `list_artifacts` and show its URL. If there is none,
+  ask before creating one (below). If the user gives a dashboard link, check it with `get_artifact` and use it.
+- Turn off: stop logging in this session. Keep the artifact and its rows.
+- Before the first write, tell the user in one sentence what a row holds and that it goes only to their own artifact.
+- When turned on, finish with one line: the dashboard URL, and the project and branch this session is recorded as.
+
 Do not run commands to fill fields; use what the session already shows. Never start it on your own, and never write anything to the user's computer for it: no config file, no memory
 entry, no settings change. The dashboard is found each time with the Claude Artifacts `list_artifacts` tool
 (the user's own artifact titled `Claude Code agents`), or from the link the user gives.
@@ -50,7 +57,7 @@ Dashboard writes are best effort: never let them interrupt the user's task. When
 
 ## Create the dashboard
 
-Only when the user runs `/agent-dashboard-lite`, `list_artifacts` finds no dashboard, and the user agrees to create one:
+Only when the user turned it on, `list_artifacts` finds no dashboard, and the user agrees to create one:
 
 1. `create_from_type` with the Data type (`list_types` names it) and the title `Claude Code agents`. Follow the
    instructions its result returns for building the page.
