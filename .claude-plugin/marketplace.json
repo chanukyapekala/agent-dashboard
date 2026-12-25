@@ -8,6 +8,11 @@
       "name": "agent-dashboard",
       "source": "./",
       "description": "Live Claude artifact dashboard of every Claude Code session and subagent: lineage, project, git link, tokens and a summarized activity shell."
+    },
+    {
+      "name": "agent-dashboard-lite",
+      "source": "./lite",
+      "description": "Instructions-only version: Claude logs its sessions and subagents to a live Claude artifact dashboard. No code."
     }
   ],
   "description": "Claude Code plugin that keeps a live Claude artifact dashboard of your sessions and subagents."

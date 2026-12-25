@@ -8,6 +8,11 @@ uses, start and end times, and a short summarized activity log you can open per 
 
 ## Install
 
+Two versions are in this repository:
+- **agent-dashboard** (this folder): records everything automatically, tokens included. Runs code inside Claude Code.
+- **[agent-dashboard-lite](lite/README.md)**: instructions only, no code. Claude logs rows itself.
+
+
 ```
 /plugin install agent-dashboard --marketplace chanukyapekala/agent-dashboard
 ```
