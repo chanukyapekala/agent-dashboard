@@ -2,9 +2,13 @@
   "name": "agent-dashboard-lite",
   "version": "0.2.0",
   "description": "Instructions-only version of agent-dashboard: Claude logs its sessions and subagents to a live Claude artifact dashboard.",
-  "author": { "name": "Chanukya Pekala", "url": "https://github.com/chanukyapekala" },
+  "author": {
+    "name": "Chanukya Pekala",
+    "url": "https://github.com/chanukyapekala"
+  },
   "homepage": "https://github.com/chanukyapekala/agent-dashboard/tree/main/lite",
   "repository": "https://github.com/chanukyapekala/agent-dashboard",
   "license": "MIT",
-  "icon": "./.claude-plugin/icon.png"
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://github.com/chanukyapekala/agent-dashboard/blob/main/PRIVACY.md"
 }

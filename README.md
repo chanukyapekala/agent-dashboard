@@ -1,6 +1,6 @@
 # agent-dashboard-lite
 
-An instructions-only version of [agent-dashboard](../README.md): a skill and a command tell Claude to log each
+An instructions-only version of [agent-dashboard](https://github.com/chanukyapekala/agent-dashboard): a skill and a command tell Claude to log each
 Claude Code session, and every subagent it starts, to a live dashboard in your own Claude account (a Claude artifact).
 Each row has the agent's id, task, status, project with a git link, branch, parent (drawn as a lineage tree),
 model, tokens when known, start and end times, and a click-to-open activity log of short summary lines.
@@ -27,3 +27,7 @@ Claude calls only the Claude Artifacts connector, with your own sign-in: `create
 make the dashboard, `get_artifact` to check a link, and `db_get` and `db_write` to write rows. It may run
 `git remote get-url origin` and `git rev-parse --abbrev-ref HEAD` to name the project and branch. It stores the
 dashboard's slug and URL in `~/.claude/agent-dashboard.json`.
+
+## Privacy
+
+See the [Privacy policy](https://github.com/chanukyapekala/agent-dashboard/blob/main/PRIVACY.md). The author receives no data; rows go only to your own Claude artifact.
