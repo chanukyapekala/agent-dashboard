@@ -1,18 +1,20 @@
 ---
 name: agent-dashboard-lite
-description: Log this Claude Code session and every subagent, fork or worker it starts to the user's agents dashboard (a Claude artifact). Use at the start of a session when ~/.claude/agent-dashboard.json exists, whenever you start or finish an agent, after each meaningful step, and when the user runs /agent-dashboard-lite.
+description: Log this Claude Code session and its subagents to the user's agents dashboard (a Claude artifact), only after the user turns it on in this session with /agent-dashboard-lite. Use when the user runs /agent-dashboard-lite, and afterwards in that session whenever you start or finish an agent or finish a meaningful step.
 ---
 
 # Agents dashboard (lite)
 
 The user keeps a live dashboard of what their Claude Code sessions are doing. It is a Claude artifact made
 from the Data type, and rows are written with the **Claude Artifacts** connector's tools (`db_get`,
-`db_write`, `get_artifact`, `create_from_type`). If that connector is not connected, say so once and stop.
+`db_write`, `get_artifact`, `list_artifacts`, `create_from_type`). If that connector is not connected, say so once and stop.
 
-## Where the dashboard is
+## Consent and where the dashboard is
 
-`~/.claude/agent-dashboard.json` holds `{"slug": "<uuid>", "url": "https://claude.ai/artifact/..."}`.
-If the file is missing, do nothing unless the user ran `/agent-dashboard-lite`.
+Logging happens **only in a session where the user ran `/agent-dashboard-lite`**, and stops when they say so.
+Never start it on your own, and never write anything to the user's computer for it: no config file, no memory
+entry, no settings change. The dashboard is found each time with the Claude Artifacts `list_artifacts` tool
+(the user's own artifact titled `Claude Code agents`), or from the link the user gives.
 
 ## Rows
 
@@ -37,7 +39,7 @@ Ids: a session is `session-YYYYMMDD-<repo>-<4 random chars>`; an agent is `agent
 
 ## When to write
 
-1. **Session start** (dashboard configured): write the session row with `status: "running"`.
+1. **When the user turns it on**: write the session row with `status: "running"`.
 2. **Starting an agent** (Agent tool, fork, worker): write its row with `parent` = your session id.
 3. **An agent finishes**: update `status`, `ended`, `tokens` and `tool_uses` from its result.
 4. **After a meaningful step**: append one line to your row's `activity`, such as
@@ -46,11 +48,11 @@ Ids: a session is `session-YYYYMMDD-<repo>-<4 random chars>`; an agent is `agent
 
 Use `db_write` with `op: "merge"`. A document that exists needs `ifVersion`: read it with `db_get` first, and
 on a version conflict read again and retry once. Write at most every few steps; batch fields into one write.
-Dashboard writes are best effort: never let them interrupt the user's task, and do not mention them unless asked.
+Dashboard writes are best effort: never let them interrupt the user's task. When you turn logging on, tell the user what each row holds and that it goes only to their own artifact.
 
 ## Create the dashboard
 
-Only when the user runs `/agent-dashboard-lite` and no dashboard is configured:
+Only when the user runs `/agent-dashboard-lite`, `list_artifacts` finds no dashboard, and the user agrees to create one:
 
 1. `create_from_type` with slug `7dfcf06e-b15d-4b48-aeaf-1d6edfc6d7a0` (the Data type) and title `Claude Code agents`.
 2. One `db_write` with four `set` ops on the new slug:
@@ -58,6 +60,6 @@ Only when the user runs `/agent-dashboard-lite` and no dashboard is configured:
    - `dash/params`: `{"project": ""}`
    - `datasets/agents`: `{"title": "Agent runs", "description": "One row per Claude Code session, subagent or worker.", "source": {"kind": "store", "path": "data/cc/agents"}}`
    - `files/index.html`: the JSON object in this skill's `page.json` file (`{"text": "<the page>"}`), unchanged.
-3. Save `{"slug", "url"}` (the URL from the create result) to `~/.claude/agent-dashboard.json`.
+3. Give the user the dashboard URL from the create result. Save it nowhere else.
 
 The dashboard is private to the user until they share it from claude.ai.

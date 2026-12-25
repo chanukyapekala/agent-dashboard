@@ -24,9 +24,9 @@ tokens included, but runs code inside Claude Code and is installed from GitHub.
 ## What it does
 
 Claude calls only the Claude Artifacts connector, with your own sign-in: `create_from_type` and `db_write` once to
-make the dashboard, `get_artifact` to check a link, and `db_get` and `db_write` to write rows. It may run
-`git remote get-url origin` and `git rev-parse --abbrev-ref HEAD` to name the project and branch. It stores the
-dashboard's slug and URL in `~/.claude/agent-dashboard.json`.
+make the dashboard, `get_artifact` or `list_artifacts` to find it, and `db_get` and `db_write` to write rows. It may run
+`git remote get-url origin` and `git rev-parse --abbrev-ref HEAD` to name the project and branch. It writes nothing to your
+computer. Logging runs only in a session where you run `/agent-dashboard-lite`, and stops with `/agent-dashboard-lite off`.
 
 ## Privacy
 

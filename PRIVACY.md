@@ -12,7 +12,7 @@ only), start and end times, and up to 30 short activity summary lines (the full 
 characters of each prompt). No tool output is recorded. The lite skill tells Claude not to include personal details.
 
 **What stays on your computer.** The two `git` commands run locally. The dashboard's slug and URL are kept in
-Claude Code's plugin store (full version) or `~/.claude/agent-dashboard.json` (lite).
+Claude Code's plugin store (full version only). The lite version writes nothing to your computer and logs only in a session where you run `/agent-dashboard-lite`.
 
 **Who can see it.** The artifact is private to you until you share it from claude.ai; anyone you share it with can
 read its rows. Anthropic stores the artifact under its own terms and privacy policy.
