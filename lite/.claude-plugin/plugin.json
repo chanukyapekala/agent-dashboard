@@ -1,6 +1,6 @@
 {
   "name": "agent-dashboard-lite",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Instructions-only: Claude logs this session and its subagents to a live dashboard in your own Claude account, when you turn it on.",
   "author": {
     "name": "Chanukya Pekala",
@@ -9,6 +9,5 @@
   "homepage": "https://github.com/chanukyapekala/agent-dashboard/tree/main/lite",
   "repository": "https://github.com/chanukyapekala/agent-dashboard",
   "license": "MIT",
-  "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://github.com/chanukyapekala/agent-dashboard/blob/main/lite/PRIVACY.md"
 }
