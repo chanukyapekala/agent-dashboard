@@ -30,6 +30,9 @@ let project = { project: '', repo_url: '', branch: '' }
 let caller: Call | null = null
 let chain: Promise<unknown> = Promise.resolve()
 let timerStarted = false
+// Directory each running row works in, so its git state can be refreshed.
+const cwds = new Map<string, string>()
+type Run = (argv: string[], cwd: string) => Promise<{ exitCode: number; stdout: string }>
 
 const iso = (ms: number) => new Date(ms).toISOString()
 const clip = (s: string, n = 90) => (s.length > n ? s.slice(0, n - 1) + '…' : s).replace(/\s+/g, ' ').trim()
@@ -49,6 +52,25 @@ function parseProject(cwd: string, remote: string, branch: string) {
     repo_url: m ? `https://${host}/${m[1]}` : '',
     branch,
   }
+}
+
+// Git state of one working directory: branch, worktree, ahead/behind, dirty files.
+// Two read-only git calls; any failure leaves the fields blank.
+async function gitState(run: Run, cwd: string): Promise<Row> {
+  const st = await run(['git', 'status', '--porcelain=v2', '--branch'], cwd)
+  if (st.exitCode !== 0) return {}
+  let branch = '', ahead: number | null = null, behind: number | null = null, dirty = 0
+  for (const l of st.stdout.split('\n')) {
+    if (l.startsWith('# branch.head ')) branch = l.slice(14).trim()
+    else if (l.startsWith('# branch.ab ')) {
+      const m = l.match(/\+(\d+) -(\d+)/)
+      if (m) { ahead = Number(m[1]); behind = Number(m[2]) }
+    } else if (l && !l.startsWith('#')) dirty++
+  }
+  const rp = await run(['git', 'rev-parse', '--show-toplevel', '--git-dir', '--git-common-dir'], cwd)
+  const [top = '', gitDir = '', common = ''] = rp.exitCode === 0 ? rp.stdout.trim().split('\n') : []
+  const worktree = gitDir && common && gitDir !== common ? top : ''
+  return { branch: branch === '(detached)' ? 'detached' : branch, worktree, ahead, behind, dirty }
 }
 
 async function readVersion(call: Call, path: string): Promise<number | undefined> {
@@ -160,6 +182,16 @@ function toolLine(a: any): string {
   }
 }
 
+// One timer per process: refresh git state of running rows, then flush.
+function startTimer($: any, run: Run) {
+  if (timerStarted) return
+  timerStarted = true
+  $.clock.every(FLUSH_MS, async () => {
+    for (const [id, cwd] of cwds) { try { stage(id, await gitState(run, cwd)) } catch { /* best effort */ } }
+    void flush()
+  })
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -175,7 +207,10 @@ export const register: Register = on => {
     const branch = await $.process.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], { cwd: e.cwd, timeoutMs: 5000 })
     project = parseProject(e.cwd, remote.exitCode === 0 ? remote.stdout.trim() : '', branch.exitCode === 0 ? branch.stdout.trim() : '')
     beginSession(await $.session.id(), await $.clock.now())
-    if (!timerStarted) { timerStarted = true; $.clock.every(FLUSH_MS, () => { void flush() }) }
+    const run: Run = (argv, cwd) => $.process.run(argv, { cwd, timeoutMs: 5000 })
+    cwds.set(sessionRowId, e.cwd)
+    stage(sessionRowId, await gitState(run, e.cwd))
+    startTimer($, run)
     void flush()
     return res
   }).catch(($, e, next) => next(e))
@@ -216,8 +251,12 @@ export const register: Register = on => {
         const branch = await $.process.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], { cwd, timeoutMs: 5000 })
         project = parseProject(cwd, remote.exitCode === 0 ? remote.stdout.trim() : '', branch.exitCode === 0 ? branch.stdout.trim() : '')
         beginSession(await $.session.id(), await $.clock.now())
+        cwds.set(sessionRowId, cwd)
       }
-      if (!timerStarted) { timerStarted = true; $.clock.every(FLUSH_MS, () => { void flush() }) }
+      const run: Run = (argv, c) => $.process.run(argv, { cwd: c, timeoutMs: 5000 })
+      const sc = cwds.get(sessionRowId)
+      if (sc) stage(sessionRowId, await gitState(run, sc))
+      startTimer($, run)
       await flush()
       const url = await $.store.get('url')
       const where = project.branch ? `${project.project} @ ${project.branch}` : project.project
@@ -239,6 +278,10 @@ export const register: Register = on => {
       status: 'running', parent: rowId(info?.parentId), ...project, model: r.model ?? '',
       tokens: null, tool_uses: 0, started: iso(now), ended: '',
     })
+    if (info?.cwd) {
+      cwds.set(id, info.cwd)
+      stage(id, await gitState((argv, cwd) => $.process.run(argv, { cwd, timeoutMs: 5000 }), info.cwd))
+    }
     log(id, `spawned as ${e.subagentType}`, now)
     log(rowId(info?.parentId), `started ${e.subagentType}: ${e.description}`, now)
     void flush()
@@ -254,6 +297,9 @@ export const register: Register = on => {
     const tokens = (info?.usage ?? []).reduce((n, u) => n + tokensOf(u), 0)
     const id = rowId(e.agentId)
     const status = e.status === 'completed' ? 'done' : e.status
+    const cwd = cwds.get(id)
+    cwds.delete(id)
+    if (cwd) { try { stage(id, await gitState((argv, c) => $.process.run(argv, { cwd: c, timeoutMs: 5000 }), cwd)) } catch { /* best effort */ } }
     stage(id, { status, ended: iso(now), tokens: tokens || null, tool_uses: toolUses.get(id) ?? 0, cost_usd: info?.cost?.usd ?? null })
     log(id, `${status}: ${e.text.split('\n').find(l => l.trim()) ?? ''}`, now)
     void flush()
@@ -294,6 +340,7 @@ export const register: Register = on => {
       const now = await $.clock.now()
       const usage = await $.session.usage()
       stage(sessionRowId, { status: 'done', ended: iso(now), tokens: sessionTokens || null, cost_usd: usage.cost?.usd ?? null })
+      cwds.delete(sessionRowId)
       log(sessionRowId, 'session ended', now)
       await flush()
     }

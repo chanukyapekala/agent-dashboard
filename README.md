@@ -3,7 +3,8 @@
 A live Claude artifact dashboard of everything your Claude Code sessions are running.
 
 Each session and each subagent or fork it starts becomes a row with its id, kind, task, status, project
-(git `owner/repo` with a link), branch, parent (so the page draws the lineage tree), model, tokens, tool
+(git `owner/repo` with a link), branch, worktree, git state (commits ahead/behind, uncommitted files), parent (so the page draws the lineage tree and a
+git-style worktree graph), model, tokens, tool
 uses, start and end times, and a short summarized activity log you can open per agent like a tiny shell.
 
 ## Install
@@ -42,6 +43,9 @@ event on unchanged with `next(e)`, and each is wrapped in `.catch` so a failure 
 **Programs it runs** (fixed commands, in the session's folder, at session start and on `/agent-dashboard`):
 - `git remote get-url origin`: to name the project (`owner/repo`) and build its https link.
 - `git rev-parse --abbrev-ref HEAD`: to show the branch.
+- `git status --porcelain=v2 --branch` and `git rev-parse --show-toplevel --git-dir --git-common-dir`, in the
+  session's and each subagent's own directory, every 15 seconds while it runs: branch, worktree, ahead/behind and a
+  count of uncommitted files. All read-only.
 
 **What it sends, and where:** only to the user's own **Claude Artifacts** MCP server (the `claude-artifacts`
 connector, with the user's own sign-in), never anywhere else. MCP tools it calls:
@@ -51,7 +55,7 @@ connector, with the user's own sign-in), never anywhere else. MCP tools it calls
 - `db_get` and `db_write`: to read a row's version and write rows under `data/cc/agents/` in that artifact,
   batched every 15 seconds.
 
-A row holds: session or agent id, kind, task description, status, project, repo link, branch, parent id,
+A row holds: session or agent id, kind, task description, status, project, repo link, branch, worktree path (only for a linked git worktree), ahead/behind counts, uncommitted file count, parent id,
 model, token totals, tool-use count, cost estimate, start and end times, and up to 30 activity lines. Activity
 lines are summaries: the first 90 characters of each prompt, a Bash call's description (or its command),
 paths of files edited or written, and names of MCP tools called. No tool output is sent.
