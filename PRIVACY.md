@@ -9,7 +9,8 @@ artifact in **your own** Claude account, through the Claude Artifacts connector,
 holds: session or agent id, kind, task description, status, project (`owner/repo`, which can include a GitHub
 username), repository link, branch, worktree path (only when the agent runs in a linked git worktree), commits ahead/behind
 upstream, the paths of up to 40 uncommitted files with their status and lines added/removed (not their contents), the
-short hash and subject of up to 8 commits not yet on the upstream, parent id, model, token and tool-use counts, a cost estimate (full version
+short hash and subject of up to 8 commits not yet on the upstream, up to 40 earlier snapshots of that same file list
+(for replay), parent id, model, token and tool-use counts, a cost estimate (full version
 only), start and end times, and up to 30 short activity summary lines (the full version includes the first 90
 characters of each prompt). No tool output is recorded. The lite skill tells Claude not to include personal details.
 
