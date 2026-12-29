@@ -57,7 +57,7 @@ connector, with the user's own sign-in), never anywhere else. MCP tools it calls
   batched every 15 seconds.
 
 A row holds: session or agent id, kind, task description, status, project, repo link, branch, worktree path (only for a linked git worktree), ahead/behind counts, changed file paths with status and line counts (up to 40), unpushed commit hashes and subjects
-(up to 8), parent id,
+(up to 8), up to 40 timestamped snapshots of the changed-file list (for replay), parent id,
 model, token totals, tool-use count, cost estimate, start and end times, and up to 30 activity lines. Activity
 lines are summaries: the first 90 characters of each prompt, a Bash call's description (or its command),
 paths of files edited or written, and names of MCP tools called. No tool output is sent.

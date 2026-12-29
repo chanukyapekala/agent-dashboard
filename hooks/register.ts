@@ -14,6 +14,7 @@ const COLLECTION = 'data/cc/agents'
 const FLUSH_MS = 5_000
 const MAX_FILES = 40
 const MAX_COMMITS = 8
+const MAX_TIMELINE = 40
 const MAX_ACTIVITY = 30
 
 type Line = { at: string; text: string }
@@ -109,6 +110,9 @@ async function gitState(run: Run, cwd: string): Promise<Row> {
 // Stage git state only when it changed, and log files that newly changed.
 const lastGit = new Map<string, string>()
 const lastFiles = new Map<string, Set<string>>()
+// Recent snapshots of each row's changed files, for the page's replay slider.
+// Each file is packed as "status|added|deleted|path" to keep rows small.
+const timelines = new Map<string, { at: string; f: string[]; c: number }[]>()
 function stageGit(id: string, g: Row, now: number) {
   const key = JSON.stringify(g)
   if (lastGit.get(id) === key) return
@@ -118,7 +122,11 @@ function stageGit(id: string, g: Row, now: number) {
   const seen = new Set(files.map(f => `${f.s} ${f.p}`))
   if (before) for (const f of seen) if (!before.has(f)) log(id, `${({ A: 'added', D: 'deleted', R: 'renamed', '?': 'new' } as Record<string, string>)[f.charAt(0)] ?? 'changed'} ${f.slice(2)}`, now)
   lastFiles.set(id, seen)
-  stage(id, { ...g, git_at: iso(now) })
+  const fs = (g.files as { p: string; s: string; a: number | null; d: number | null }[] | undefined) ?? []
+  const snap = { at: iso(now), f: fs.map(f => `${f.s}|${f.a ?? ''}|${f.d ?? ''}|${f.p}`), c: ((g.commits as unknown[] | undefined) ?? []).length }
+  const timeline = [...(timelines.get(id) ?? []), snap].slice(-MAX_TIMELINE)
+  timelines.set(id, timeline)
+  stage(id, { ...g, git_at: snap.at, timeline })
 }
 
 async function readVersion(call: Call, path: string): Promise<number | undefined> {
