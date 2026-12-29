@@ -11,7 +11,9 @@ import type { Register } from 'claude-code'
 const SERVER = 'claude-artifacts'
 const DATA_TYPE = '7dfcf06e-b15d-4b48-aeaf-1d6edfc6d7a0'
 const COLLECTION = 'data/cc/agents'
-const FLUSH_MS = 15_000
+const FLUSH_MS = 5_000
+const MAX_FILES = 40
+const MAX_COMMITS = 8
 const MAX_ACTIVITY = 30
 
 type Line = { at: string; text: string }
@@ -54,23 +56,69 @@ function parseProject(cwd: string, remote: string, branch: string) {
   }
 }
 
-// Git state of one working directory: branch, worktree, ahead/behind, dirty files.
-// Two read-only git calls; any failure leaves the fields blank.
+// Git state of one working directory: branch, worktree, ahead/behind, the
+// changed files with line counts, and the commits not yet on its upstream.
+// Read-only git calls; any failure leaves the fields blank.
+const STATUS: Record<string, string> = { A: 'A', M: 'M', D: 'D', R: 'R', C: 'A', T: 'M', U: 'M' }
 async function gitState(run: Run, cwd: string): Promise<Row> {
-  const st = await run(['git', 'status', '--porcelain=v2', '--branch'], cwd)
+  const st = await run(['git', 'status', '--porcelain=v2', '--branch', '--untracked-files=all'], cwd)
   if (st.exitCode !== 0) return {}
-  let branch = '', ahead: number | null = null, behind: number | null = null, dirty = 0
+  let branch = '', upstream = '', ahead: number | null = null, behind: number | null = null
+  const files: { p: string; s: string; a: number | null; d: number | null }[] = []
   for (const l of st.stdout.split('\n')) {
     if (l.startsWith('# branch.head ')) branch = l.slice(14).trim()
+    else if (l.startsWith('# branch.upstream ')) upstream = l.slice(18).trim()
     else if (l.startsWith('# branch.ab ')) {
       const m = l.match(/\+(\d+) -(\d+)/)
       if (m) { ahead = Number(m[1]); behind = Number(m[2]) }
-    } else if (l && !l.startsWith('#')) dirty++
+    } else if (l.startsWith('1 ') || l.startsWith('2 ')) {
+      const parts = l.split(' ')
+      const xy = parts[1] ?? '..'
+      const code = (xy[1] !== '.' ? xy[1] : xy[0]) ?? 'M'
+      const path = l.startsWith('2 ') ? (parts.slice(9).join(' ').split('\t')[0] ?? '') : parts.slice(8).join(' ')
+      files.push({ p: path, s: STATUS[code] ?? 'M', a: null, d: null })
+    } else if (l.startsWith('u ')) files.push({ p: l.split(' ').slice(10).join(' '), s: 'M', a: null, d: null })
+    else if (l.startsWith('? ')) files.push({ p: l.slice(2), s: '?', a: null, d: null })
   }
+  const dirty = files.length
+  if (files.length) {
+    const ns = await run(['git', 'diff', '--numstat', 'HEAD'], cwd)
+    if (ns.exitCode === 0) {
+      const counts = new Map<string, [number, number]>()
+      for (const l of ns.stdout.split('\n')) {
+        const [a, d, ...p] = l.split('\t')
+        if (p.length) counts.set(p.join('\t').replace(/^.*=> /, '').replace(/[{}]/g, ''), [Number(a) || 0, Number(d) || 0])
+      }
+      for (const f of files) { const c = counts.get(f.p); if (c) { f.a = c[0]; f.d = c[1] } }
+    }
+  }
+  const range = upstream ? '@{upstream}..HEAD' : 'origin/HEAD..HEAD'
+  const lg = await run(['git', 'log', '--format=%h%x09%s', `-${MAX_COMMITS}`, range], cwd)
+  const commits = lg.exitCode === 0
+    ? lg.stdout.split('\n').filter(Boolean).map(l => { const [h = '', ...m] = l.split('\t'); return { h, m: clip(m.join('\t'), 80) } })
+    : []
   const rp = await run(['git', 'rev-parse', '--show-toplevel', '--git-dir', '--git-common-dir'], cwd)
   const [top = '', gitDir = '', common = ''] = rp.exitCode === 0 ? rp.stdout.trim().split('\n') : []
   const worktree = gitDir && common && gitDir !== common ? top : ''
-  return { branch: branch === '(detached)' ? 'detached' : branch, worktree, ahead, behind, dirty }
+  return {
+    branch: branch === '(detached)' ? 'detached' : branch, worktree, base: upstream || (lg.exitCode === 0 ? 'origin/HEAD' : ''),
+    ahead, behind, dirty, files: files.slice(0, MAX_FILES), commits,
+  }
+}
+
+// Stage git state only when it changed, and log files that newly changed.
+const lastGit = new Map<string, string>()
+const lastFiles = new Map<string, Set<string>>()
+function stageGit(id: string, g: Row, now: number) {
+  const key = JSON.stringify(g)
+  if (lastGit.get(id) === key) return
+  lastGit.set(id, key)
+  const files = (g.files as { p: string; s: string }[] | undefined) ?? []
+  const before = lastFiles.get(id)
+  const seen = new Set(files.map(f => `${f.s} ${f.p}`))
+  if (before) for (const f of seen) if (!before.has(f)) log(id, `${({ A: 'added', D: 'deleted', R: 'renamed', '?': 'new' } as Record<string, string>)[f.charAt(0)] ?? 'changed'} ${f.slice(2)}`, now)
+  lastFiles.set(id, seen)
+  stage(id, { ...g, git_at: iso(now) })
 }
 
 async function readVersion(call: Call, path: string): Promise<number | undefined> {
@@ -81,7 +129,7 @@ async function readVersion(call: Call, path: string): Promise<number | undefined
 }
 
 // One merge write, retried once after re-reading the version on a conflict.
-async function write(call: Call, id: string, data: Row): Promise<void> {
+async function write(call: Call, id: string, data: Row): Promise<boolean> {
   const path = `${COLLECTION}/${id}`
   for (let attempt = 0; attempt < 2; attempt++) {
     if (!versions.has(path)) {
@@ -92,9 +140,10 @@ async function write(call: Call, id: string, data: Row): Promise<void> {
     if (versions.has(path)) op.ifVersion = versions.get(path)
     const r: any = await call('db_write', { slug: dashSlug, ops: [op] })
     const m = text(r).match(/"results"\s*:\s*\[\s*\{\s*"version"\s*:\s*(\d+)/)
-    if (!r?.isError && m) { versions.set(path, Number(m[1])); return }
+    if (!r?.isError && m) { versions.set(path, Number(m[1])); return true }
     versions.delete(path)
   }
+  return false
 }
 
 // Queue a change; activity lines are appended, other fields overwrite.
@@ -123,7 +172,16 @@ function flush(): Promise<unknown> {
         stored.set(id, all)
         fields.activity = all
       }
-      try { await write(call, id, fields) } catch { /* the dashboard is best effort */ }
+      let ok = false
+      try { ok = await write(call, id, fields) } catch { /* retried on the next flush */ }
+      // A failed write (often the connector still starting) is queued again, so a
+      // row never loses its first fields. Newer staged values win; an empty
+      // activity list makes the next flush resend the stored lines.
+      if (!ok) {
+        const { activity, ...rest } = fields
+        const cur = pending.get(id) ?? {}
+        pending.set(id, { ...rest, ...cur, activity: activity ? [...(cur.activity ?? [])] : cur.activity })
+      }
     }
   })
   return chain
@@ -187,7 +245,7 @@ function startTimer($: any, run: Run) {
   if (timerStarted) return
   timerStarted = true
   $.clock.every(FLUSH_MS, async () => {
-    for (const [id, cwd] of cwds) { try { stage(id, await gitState(run, cwd)) } catch { /* best effort */ } }
+    for (const [id, cwd] of cwds) { try { stageGit(id, await gitState(run, cwd), await $.clock.now()) } catch { /* best effort */ } }
     void flush()
   })
 }
@@ -209,7 +267,7 @@ export const register: Register = on => {
     beginSession(await $.session.id(), await $.clock.now())
     const run: Run = (argv, cwd) => $.process.run(argv, { cwd, timeoutMs: 5000 })
     cwds.set(sessionRowId, e.cwd)
-    stage(sessionRowId, await gitState(run, e.cwd))
+    stageGit(sessionRowId, await gitState(run, e.cwd), await $.clock.now())
     startTimer($, run)
     void flush()
     return res
@@ -255,7 +313,7 @@ export const register: Register = on => {
       }
       const run: Run = (argv, c) => $.process.run(argv, { cwd: c, timeoutMs: 5000 })
       const sc = cwds.get(sessionRowId)
-      if (sc) stage(sessionRowId, await gitState(run, sc))
+      if (sc) stageGit(sessionRowId, await gitState(run, sc), await $.clock.now())
       startTimer($, run)
       await flush()
       const url = await $.store.get('url')
@@ -280,7 +338,7 @@ export const register: Register = on => {
     })
     if (info?.cwd) {
       cwds.set(id, info.cwd)
-      stage(id, await gitState((argv, cwd) => $.process.run(argv, { cwd, timeoutMs: 5000 }), info.cwd))
+      stageGit(id, await gitState((argv, cwd) => $.process.run(argv, { cwd, timeoutMs: 5000 }), info.cwd), now)
     }
     log(id, `spawned as ${e.subagentType}`, now)
     log(rowId(info?.parentId), `started ${e.subagentType}: ${e.description}`, now)
@@ -299,7 +357,7 @@ export const register: Register = on => {
     const status = e.status === 'completed' ? 'done' : e.status
     const cwd = cwds.get(id)
     cwds.delete(id)
-    if (cwd) { try { stage(id, await gitState((argv, c) => $.process.run(argv, { cwd: c, timeoutMs: 5000 }), cwd)) } catch { /* best effort */ } }
+    if (cwd) { try { stageGit(id, await gitState((argv, c) => $.process.run(argv, { cwd: c, timeoutMs: 5000 }), cwd), now) } catch { /* best effort */ } }
     stage(id, { status, ended: iso(now), tokens: tokens || null, tool_uses: toolUses.get(id) ?? 0, cost_usd: info?.cost?.usd ?? null })
     log(id, `${status}: ${e.text.split('\n').find(l => l.trim()) ?? ''}`, now)
     void flush()
